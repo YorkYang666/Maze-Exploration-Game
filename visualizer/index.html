@@ -1,0 +1,1283 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>迷宫冒险游戏</title>
+    <style>
+        :root {
+            --bg: #f5f7fb;
+            --panel: #ffffff;
+            --text: #1f2937;
+            --muted: #6b7280;
+            --border: #d7dde8;
+            --wall: #1f2937;
+            --path: #f8fafc;
+            --start: #22c55e;
+            --end: #ef4444;
+            --coin: #facc15;
+            --trap: #a855f7;
+            --boss: #991b1b;
+            --path-line: #3b82f6;
+            --current: #f97316;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: radial-gradient(circle at top left, #e0f2fe, transparent 34%), var(--bg);
+            color: var(--text);
+            font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
+        }
+
+        header {
+            padding: 28px 36px 12px;
+        }
+
+        h1 {
+            margin: 0 0 8px;
+            font-size: 30px;
+            letter-spacing: 1px;
+        }
+
+        .subtitle {
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        main {
+            display: grid;
+            grid-template-columns: minmax(420px, 660px) minmax(320px, 1fr);
+            gap: 20px;
+            padding: 16px 36px 36px;
+        }
+
+        .panel {
+            background: rgba(255, 255, 255, 0.92);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            box-shadow: 0 16px 40px rgba(31, 41, 55, 0.08);
+            padding: 20px;
+        }
+
+        .maze-toolbar {
+            display: flex;
+            justify-content: space-between;
+            gap: 12px;
+            align-items: flex-start;
+            margin-bottom: 16px;
+        }
+
+        .file-name {
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            min-height: 28px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: #eff6ff;
+            color: #1d4ed8;
+            font-size: 13px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .control-panel {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 10px;
+            margin-bottom: 14px;
+            padding: 12px;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            background: #f8fafc;
+        }
+
+        .source-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .source-label {
+            font-weight: 700;
+            font-size: 13px;
+            color: var(--text);
+            white-space: nowrap;
+            min-width: 100px;
+        }
+
+        .radio-group {
+            display: flex;
+            gap: 16px;
+            align-items: center;
+        }
+
+        .radio-group label {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 13px;
+            cursor: pointer;
+            color: var(--text);
+        }
+
+        .import-row {
+            display: none;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 0;
+        }
+
+        .import-row.visible {
+            display: flex;
+        }
+
+        .inline-field {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .field {
+            display: grid;
+            gap: 5px;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        select,
+        input[type="number"] {
+            width: 100%;
+            height: 36px;
+            border: 1px solid var(--border);
+            border-radius: 9px;
+            background: white;
+            color: var(--text);
+            padding: 0 10px;
+            font: inherit;
+        }
+
+        .checkbox-field {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-height: 36px;
+            color: var(--text);
+            font-size: 14px;
+        }
+
+        .button-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin: 0 0 14px;
+        }
+
+        button {
+            min-height: 36px;
+            border: 1px solid #bfdbfe;
+            border-radius: 10px;
+            background: #eff6ff;
+            color: #1d4ed8;
+            padding: 0 13px;
+            font: inherit;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        button:hover:not(:disabled) {
+            background: #dbeafe;
+        }
+
+        button:disabled {
+            cursor: not-allowed;
+            opacity: 0.65;
+        }
+
+        .secondary-button {
+            border-color: #cbd5e1;
+            background: white;
+            color: #334155;
+        }
+
+        .status-line {
+            min-height: 20px;
+            color: var(--muted);
+            font-size: 13px;
+            margin-bottom: 10px;
+        }
+
+        .maze-wrap {
+            display: flex;
+            justify-content: center;
+            overflow: auto;
+        }
+
+        #maze {
+            display: grid;
+            gap: 3px;
+            padding: 10px;
+            background: #cbd5e1;
+            border-radius: 14px;
+            border: 1px solid #94a3b8;
+        }
+
+        .cell {
+            width: 34px;
+            height: 34px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 7px;
+            font-weight: 700;
+            font-size: 16px;
+            border: 1px solid rgba(15, 23, 42, 0.08);
+            transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+        }
+
+        .cell:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 16px rgba(15, 23, 42, 0.18);
+            z-index: 2;
+        }
+
+        .cell.resource-path-seen {
+            background: #93c5fd;
+            color: #0f172a;
+        }
+
+        .cell.resource-path-current {
+            background: var(--current);
+            color: white;
+            transform: scale(1.12);
+            box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.25);
+            z-index: 3;
+        }
+
+        .cell.reveal-pending {
+            opacity: 0.18;
+            transform: scale(0.86);
+        }
+
+        .wall {
+            background: var(--wall);
+            color: white;
+        }
+
+        .path {
+            background: var(--path);
+            color: #cbd5e1;
+        }
+
+        .start {
+            background: var(--start);
+            color: white;
+        }
+
+        .end {
+            background: var(--end);
+            color: white;
+        }
+
+        .coin {
+            background: var(--coin);
+            color: #713f12;
+        }
+
+        .trap {
+            background: var(--trap);
+            color: white;
+        }
+
+        .boss {
+            background: var(--boss);
+            color: white;
+        }
+
+        .section-title {
+            margin: 0 0 14px;
+            font-size: 18px;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+            margin-bottom: 18px;
+        }
+
+        .stat-card {
+            padding: 14px;
+            border-radius: 14px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+        }
+
+        .stat-label {
+            color: var(--muted);
+            font-size: 12px;
+            margin-bottom: 4px;
+        }
+
+        .stat-value {
+            font-size: 22px;
+            font-weight: 700;
+        }
+
+        .legend {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px;
+            margin-top: 16px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--muted);
+            font-size: 14px;
+        }
+
+        .legend-box {
+            width: 22px;
+            height: 22px;
+            border-radius: 6px;
+            border: 1px solid rgba(15, 23, 42, 0.12);
+        }
+
+        .legend-box.resource-path-seen {
+            background: #93c5fd;
+        }
+
+        .info-list {
+            display: grid;
+            gap: 10px;
+        }
+
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 14px;
+            padding: 10px 0;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        .info-row span:first-child {
+            color: var(--muted);
+        }
+
+        .info-row span:last-child {
+            font-weight: 600;
+            text-align: right;
+        }
+
+        .boss-list,
+        .skill-list,
+        .sequence-list {
+            display: grid;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .pill {
+            padding: 9px 11px;
+            border-radius: 12px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            font-size: 14px;
+        }
+
+        .error {
+            color: #b91c1c;
+            background: #fee2e2;
+            border: 1px solid #fecaca;
+            padding: 14px;
+            border-radius: 12px;
+            margin-bottom: 12px;
+        }
+
+        dialog {
+            width: min(760px, calc(100vw - 32px));
+            max-height: min(720px, calc(100vh - 32px));
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 0;
+            overflow: hidden;
+            box-shadow: 0 30px 80px rgba(15, 23, 42, 0.28);
+        }
+
+        dialog::backdrop {
+            background: rgba(15, 23, 42, 0.4);
+        }
+
+        .dialog-body {
+            padding: 20px;
+            background: white;
+            overflow: auto;
+            max-height: min(720px, calc(100vh - 32px));
+        }
+
+        .dialog-header {
+            display: flex;
+            justify-content: space-between;
+            gap: 14px;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .sequence-text {
+            padding: 12px;
+            border-radius: 12px;
+            background: #eff6ff;
+            color: #1e3a8a;
+            font-weight: 700;
+            line-height: 1.8;
+            word-break: break-word;
+        }
+
+        @media (max-width: 980px) {
+            main {
+                grid-template-columns: 1fr;
+                padding: 14px 18px 24px;
+            }
+
+            header {
+                padding: 24px 18px 8px;
+            }
+
+            .control-panel {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 560px) {
+            .cell {
+                width: 26px;
+                height: 26px;
+                font-size: 13px;
+                border-radius: 5px;
+            }
+
+            .stats,
+            .legend,
+            .control-panel {
+                grid-template-columns: 1fr;
+            }
+
+            .maze-toolbar {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>迷宫冒险游戏</h1>
+        <div class="subtitle">读取导出的 JSON 文件，展示迷宫地图、资源、陷阱、BOSS 和战斗参数。</div>
+    </header>
+
+    <main>
+        <section class="panel">
+            <div class="maze-toolbar">
+                <div>
+                    <h2 class="section-title">迷宫地图</h2>
+                    <div id="fileName" class="file-name">正在加载...</div>
+                </div>
+                <div id="mazeSizeBadge" class="badge">-- × --</div>
+            </div>
+
+            <div class="control-panel">
+                <div class="source-row">
+                    <span class="source-label">🏗️ 迷宫来源</span>
+                    <div class="radio-group">
+                        <label><input type="radio" name="mazeSource" value="generate" checked> 随机生成</label>
+                        <label><input type="radio" name="mazeSource" value="import"> 从 JSON 导入</label>
+                    </div>
+                </div>
+                <div id="mazeGenerateRow">
+                    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;">
+                        <label class="field">生成方法
+                            <select id="algorithmSelect">
+                                <option value="dfs">DFS 深度优先</option>
+                                <option value="division" selected>递归分割</option>
+                                <option value="bfs">BFS 风格</option>
+                                <option value="greedy">贪心风格</option>
+                                <option value="mst">最小生成树(Prim贪心)</option>
+                            </select>
+                        </label>
+                        <label class="field">迷宫大小
+                            <input id="sizeInput" type="number" min="5" step="2" value="15">
+                        </label>
+                        <label class="checkbox-field">
+                            <input id="animateCheckbox" type="checkbox">
+                            展示生成过程
+                        </label>
+                    </div>
+                </div>
+                <div id="mazeImportRow" class="import-row">
+                    <label class="field">迷宫文件
+                        <select id="mazeFileSelect"></select>
+                    </label>
+                </div>
+
+                <div class="source-row" style="margin-top:4px;">
+                    <span class="source-label">⚔️ BOSS 配置</span>
+                    <div class="radio-group">
+                        <label><input type="radio" name="bossSource" value="generate" checked> 随机生成</label>
+                        <label><input type="radio" name="bossSource" value="import"> 从测试 JSON 导入</label>
+                    </div>
+                </div>
+                <div id="bossImportRow" class="import-row">
+                    <label class="field">BOSS 配置文件
+                        <select id="bossFileSelect"></select>
+                    </label>
+                </div>
+                <button id="generateBtn" type="button">重新生成迷宫</button>
+            </div>
+
+            <div class="button-row">
+                <button id="resourceBtn" type="button" class="secondary-button">完整路径</button>
+                <button id="anyStartBtn" type="button" class="secondary-button">任意起点最优路径</button>
+                <button id="dpBtn" type="button" class="secondary-button">展示 DP 评估过程</button>
+                <button id="bossPlanBtn" type="button" class="secondary-button">查看最优 BOSS 技能序列</button>
+            </div>
+            <div id="statusLine" class="status-line"></div>
+            <div id="errorBox"></div>
+            <div class="maze-wrap">
+                <div id="maze"></div>
+            </div>
+            <div class="legend">
+                <div class="legend-item"><span class="legend-box start"></span>起点 S</div>
+                <div class="legend-item"><span class="legend-box end"></span>终点 E</div>
+                <div class="legend-item"><span class="legend-box wall"></span>墙 #</div>
+                <div class="legend-item"><span class="legend-box path"></span>通路</div>
+                <div class="legend-item"><span class="legend-box coin"></span>金币 G</div>
+                <div class="legend-item"><span class="legend-box trap"></span>陷阱 T</div>
+                <div class="legend-item"><span class="legend-box boss"></span>BOSS B</div>
+                <div class="legend-item"><span class="legend-box resource-path-seen"></span>资源路径</div>
+            </div>
+        </section>
+
+        <aside class="panel">
+            <h2 class="section-title">迷宫统计</h2>
+            <div class="stats">
+                <div class="stat-card">
+                    <div class="stat-label">金币数量</div>
+                    <div id="coinCount" class="stat-value">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">陷阱数量</div>
+                    <div id="trapCount" class="stat-value">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">BOSS 触发点</div>
+                    <div id="bossCellCount" class="stat-value">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">可行走格子</div>
+                    <div id="walkableCount" class="stat-value">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">移动步数</div>
+                    <div id="moveSteps" class="stat-value">--</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">最终金币</div>
+                    <div id="finalCoin" class="stat-value">--</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">金币 / 步数</div>
+                    <div id="coinStepRatio" class="stat-value">--</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">收集 / 陷阱</div>
+                    <div id="resourceCounts" class="stat-value">--</div>
+                </div>
+            </div>
+
+            <h2 class="section-title">战斗参数</h2>
+            <div class="info-list">
+                <div class="info-row"><span>限定回合数 minRouds</span><span id="minRounds">--</span></div>
+                <div class="info-row"><span>复活金币消耗</span><span id="coinConsumption">--</span></div>
+                <div class="info-row"><span>连续 BOSS 血量数量</span><span id="bossHealthCount">--</span></div>
+                <div class="info-row"><span>BOSS战前最多资源值</span><span id="preBossResource">--</span></div>
+            </div>
+
+            <h2 class="section-title" style="margin-top: 22px;">任意起点最优路径</h2>
+            <div class="info-list">
+                <div class="info-row"><span>最短步数</span><span id="anySteps">--</span></div>
+                <div class="info-row"><span>收集金币 / 陷阱</span><span id="anyResourceCounts">--</span></div>
+                <div class="info-row"><span>最优起点</span><span id="anyStart">--</span></div>
+                <div class="info-row"><span>最后金币</span><span id="anyEnd">--</span></div>
+            </div>
+
+            <h2 class="section-title" style="margin-top: 22px;">BOSS 触发点连续血量</h2>
+            <div id="bossList" class="boss-list"></div>
+
+            <h2 class="section-title" style="margin-top: 22px;">玩家技能</h2>
+            <div id="skillList" class="skill-list"></div>
+        </aside>
+    </main>
+
+    <dialog id="bossDialog">
+        <div class="dialog-body">
+            <div class="dialog-header">
+                <h2 class="section-title" style="margin: 0;">最优 BOSS 技能序列</h2>
+                <button id="closeDialogBtn" type="button" class="secondary-button">关闭</button>
+            </div>
+            <div id="bossPlanContent"></div>
+        </div>
+    </dialog>
+
+    <dialog id="dpDialog">
+        <div class="dialog-body">
+            <div class="dialog-header">
+                <h2 class="section-title" style="margin: 0;">DP 评估过程</h2>
+                <button id="closeDpDialogBtn" type="button" class="secondary-button">关闭</button>
+            </div>
+            <div id="dpDialogContent"></div>
+        </div>
+    </dialog>
+
+    <script>
+        const cellInfo = {
+            "S": { className: "start", text: "S" },
+            "E": { className: "end", text: "E" },
+            "#": { className: "wall", text: "" },
+            " ": { className: "path", text: "" },
+            "G": { className: "coin", text: "G" },
+            "T": { className: "trap", text: "T" },
+            "B": { className: "boss", text: "B" }
+        };
+
+        let currentFile = "";
+        let currentMazeData = null;
+        let pathTimer = null;
+        let frameTimer = null;
+        let mazeFilesCache = [];
+        let bossFilesCache = [];
+
+        // ---- UI toggle helpers ----
+
+        function toggleMazeSource() {
+            const isImport = document.querySelector('input[name="mazeSource"]:checked').value === "import";
+            document.getElementById("mazeGenerateRow").style.display = isImport ? "none" : "";
+            const importRow = document.getElementById("mazeImportRow");
+            importRow.classList.toggle("visible", isImport);
+            if (isImport && mazeFilesCache.length === 0) {
+                fetchMazeFiles();
+            }
+        }
+
+        function toggleBossSource() {
+            const isImport = document.querySelector('input[name="bossSource"]:checked').value === "import";
+            const importRow = document.getElementById("bossImportRow");
+            importRow.classList.toggle("visible", isImport);
+            if (isImport && bossFilesCache.length === 0) {
+                fetchBossFiles();
+            }
+        }
+
+        async function fetchMazeFiles() {
+            try {
+                const response = await fetch("/api/maze-files");
+                const data = await response.json();
+                mazeFilesCache = data.files || [];
+                populateFileSelect("mazeFileSelect", mazeFilesCache);
+            } catch (e) {
+                console.error("获取迷宫文件列表失败", e);
+            }
+        }
+
+        async function fetchBossFiles() {
+            try {
+                const response = await fetch("/api/boss-files");
+                const data = await response.json();
+                bossFilesCache = data.files || [];
+                populateFileSelect("bossFileSelect", bossFilesCache);
+            } catch (e) {
+                console.error("获取 BOSS 文件列表失败", e);
+            }
+        }
+
+        function populateFileSelect(selectId, files) {
+            const select = document.getElementById(selectId);
+            select.innerHTML = "";
+            if (files.length === 0) {
+                const opt = document.createElement("option");
+                opt.value = "";
+                opt.textContent = "没有可用文件";
+                select.appendChild(opt);
+                return;
+            }
+            files.forEach((f, i) => {
+                const opt = document.createElement("option");
+                opt.value = i + 1;
+                opt.textContent = f.name;
+                if (i === 0) opt.selected = true;
+                select.appendChild(opt);
+            });
+        }
+
+        // Preload file lists on page start
+        fetchMazeFiles();
+        fetchBossFiles();
+
+        function setStatus(message) {
+            document.getElementById("statusLine").textContent = message || "";
+        }
+
+        function showError(message) {
+            document.getElementById("errorBox").innerHTML = `<div class="error">${message}</div>`;
+        }
+
+        function clearError() {
+            document.getElementById("errorBox").innerHTML = "";
+        }
+
+        function countCells(maze) {
+            const counts = {
+                coin: 0,
+                trap: 0,
+                boss: 0,
+                walkable: 0
+            };
+
+            for (const row of maze) {
+                for (const cell of row) {
+                    if (cell !== "#") {
+                        counts.walkable += 1;
+                    }
+                    if (cell === "G") counts.coin += 1;
+                    if (cell === "T") counts.trap += 1;
+                    if (cell === "B") counts.boss += 1;
+                }
+            }
+            return counts;
+        }
+
+        function resetResourceStats() {
+            document.getElementById("moveSteps").textContent = "--";
+            document.getElementById("finalCoin").textContent = "--";
+            document.getElementById("coinStepRatio").textContent = "--";
+            document.getElementById("resourceCounts").textContent = "--";
+            document.getElementById("preBossResource").textContent = "--";
+        }
+
+        function resetAnyStartStats() {
+            document.getElementById("anySteps").textContent = "--";
+            document.getElementById("anyResourceCounts").textContent = "--";
+            document.getElementById("anyStart").textContent = "--";
+            document.getElementById("anyEnd").textContent = "--";
+        }
+
+        function renderMaze(maze) {
+            const mazeElement = document.getElementById("maze");
+            mazeElement.innerHTML = "";
+
+            // Build DP lookup map
+            const dpMap = {};
+            if (currentMazeData && currentMazeData.dpSteps) {
+                for (const step of currentMazeData.dpSteps) {
+                    const key = step.row + "," + step.col;
+                    dpMap[key] = step;
+                }
+            }
+
+            const size = maze.length;
+            mazeElement.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+
+            for (let row = 0; row < maze.length; row += 1) {
+                for (let col = 0; col < maze[row].length; col += 1) {
+                    const value = maze[row][col];
+                    const info = cellInfo[value] || { className: "path", text: value };
+                    const cell = document.createElement("div");
+                    cell.className = `cell ${info.className}`;
+                    cell.textContent = info.text;
+                    cell.dataset.row = row;
+                    cell.dataset.col = col;
+                    let tip = `(${row}, ${col}) ${value === " " ? "通路" : value}`;
+                    const dpKey = row + "," + col;
+                    if (dpMap[dpKey]) {
+                        tip += ` | DP: 当前格价值 ${dpMap[dpKey].cellValue}，最优累计价值 ${dpMap[dpKey].bestValue}`;
+                    }
+                    cell.title = tip;
+                    mazeElement.appendChild(cell);
+                }
+            }
+        }
+
+        function renderBossList(healths) {
+            const bossList = document.getElementById("bossList");
+            bossList.innerHTML = "";
+            if (!Array.isArray(healths) || healths.length === 0) {
+                bossList.innerHTML = `<div class="pill">无 BOSS 血量配置</div>`;
+                return;
+            }
+
+            healths.forEach((health, index) => {
+                const item = document.createElement("div");
+                item.className = "pill";
+                item.textContent = `第${index + 1}个连续 BOSS: 血量 ${health}`;
+                bossList.appendChild(item);
+            });
+        }
+
+        function getSkillDisplay(skill, index) {
+            if (skill && typeof skill === "object" && !Array.isArray(skill)) {
+                return {
+                    name: skill.name || `技能${index + 1}`,
+                    damage: skill.damage,
+                    cooldown: skill.cooldown
+                };
+            }
+            return {
+                name: `技能${index + 1}`,
+                damage: Array.isArray(skill) ? skill[0] : undefined,
+                cooldown: Array.isArray(skill) ? skill[1] : undefined
+            };
+        }
+
+        function renderSkillList(skills) {
+            const skillList = document.getElementById("skillList");
+            skillList.innerHTML = "";
+            if (!Array.isArray(skills) || skills.length === 0) {
+                skillList.innerHTML = `<div class="pill">无玩家技能配置</div>`;
+                return;
+            }
+
+            skills.forEach((skill, index) => {
+                const item = document.createElement("div");
+                const detail = getSkillDisplay(skill, index);
+                item.className = "pill";
+                item.textContent = `${detail.name}: 伤害 ${detail.damage}，冷却 ${detail.cooldown}`;
+                skillList.appendChild(item);
+            });
+        }
+
+        function renderMazeData(data) {
+            if (!Array.isArray(data.maze)) {
+                showError("JSON 中缺少 maze 数组字段");
+                return;
+            }
+
+            currentMazeData = data;
+            currentFile = data.__filePath || data.__fileName || "";
+            if (data.dpSteps) {
+                currentMazeData.dpSteps = data.dpSteps;
+            }
+            const maze = data.maze;
+            const counts = countCells(maze);
+
+            document.getElementById("fileName").textContent = `当前文件：${data.__fileName || "未知"}`;
+            document.getElementById("mazeSizeBadge").textContent = `${maze.length} × ${maze[0]?.length || 0}`;
+            document.getElementById("coinCount").textContent = counts.coin;
+            document.getElementById("trapCount").textContent = counts.trap;
+            document.getElementById("bossCellCount").textContent = counts.boss;
+            document.getElementById("walkableCount").textContent = counts.walkable;
+            document.getElementById("minRounds").textContent = data.minRouds ?? "--";
+            document.getElementById("coinConsumption").textContent = data.CoinConsumption ?? "--";
+            document.getElementById("bossHealthCount").textContent = Array.isArray(data.B) ? data.B.length : "--";
+
+            resetResourceStats();
+            resetAnyStartStats();
+            renderMaze(maze);
+            renderBossList(data.B);
+            renderSkillList(data.PlayerSkillDetails || data.PlayerSkills);
+        }
+
+        async function loadMaze() {
+            try {
+                clearError();
+                const query = currentFile ? `?file=${encodeURIComponent(currentFile)}` : "";
+                const response = await fetch(`/api/maze${query}`);
+                const data = await response.json();
+
+                if (!response.ok) {
+                    showError(data.error || "加载迷宫 JSON 失败");
+                    return;
+                }
+                renderMazeData(data);
+            } catch (error) {
+                showError(`加载失败：${error.message}`);
+            }
+        }
+
+        function getCell(row, col) {
+            return document.querySelector(`.cell[data-row="${row}"][data-col="${col}"]`);
+        }
+
+        function clearPathAnimation() {
+            if (pathTimer) {
+                clearTimeout(pathTimer);
+                pathTimer = null;
+            }
+            document.querySelectorAll(".resource-path-seen, .resource-path-current").forEach((cell) => {
+                cell.classList.remove("resource-path-seen", "resource-path-current");
+            });
+        }
+
+        function stopFrameAnimation() {
+            if (frameTimer) {
+                clearTimeout(frameTimer);
+                frameTimer = null;
+            }
+        }
+
+        function animateFrames(frames) {
+            stopFrameAnimation();
+            clearPathAnimation();
+
+            if (!frames || frames.length === 0) {
+                return;
+            }
+
+            let index = 0;
+            const delay = Math.max(40, Math.min(200, Math.floor(3000 / Math.max(frames.length, 1))));
+
+            function step() {
+                if (index >= frames.length) {
+                    frameTimer = null;
+                    setStatus("迷宫生成过程展示完成");
+                    return;
+                }
+
+                const frame = frames[index];
+                renderMaze(frame.grid);
+                setStatus(frame.message || `生成步骤 ${index + 1}/${frames.length}`);
+                index += 1;
+                frameTimer = setTimeout(step, delay);
+            }
+
+            step();
+        }
+
+        function animateResourcePath(path) {
+            clearPathAnimation();
+            let index = 0;
+            const delay = Math.max(25, Math.min(140, Math.floor(3500 / Math.max(path.length, 1))));
+
+            function step() {
+                document.querySelectorAll(".resource-path-current").forEach((cell) => {
+                    cell.classList.remove("resource-path-current");
+                    cell.classList.add("resource-path-seen");
+                });
+
+                if (index >= path.length) {
+                    pathTimer = null;
+                    setStatus("资源路径展示完成");
+                    return;
+                }
+
+                const [row, col] = path[index];
+                const cell = getCell(row, col);
+                if (cell) {
+                    cell.classList.add("resource-path-current");
+                }
+                index += 1;
+                pathTimer = setTimeout(step, delay);
+            }
+
+            step();
+        }
+
+        async function generateMaze() {
+            const button = document.getElementById("generateBtn");
+            const mazeSource = document.querySelector('input[name="mazeSource"]:checked').value;
+            const bossSource = document.querySelector('input[name="bossSource"]:checked').value;
+
+            const payload = {
+                mazeSource: mazeSource,
+                bossSource: bossSource,
+                algorithm: document.getElementById("algorithmSelect").value,
+                size: Number(document.getElementById("sizeInput").value),
+                animate: document.getElementById("animateCheckbox").checked,
+            };
+
+            if (mazeSource === "import") {
+                payload.mazeFileIndex = Number(document.getElementById("mazeFileSelect").value) || 1;
+            }
+            if (bossSource === "import") {
+                payload.bossFileIndex = Number(document.getElementById("bossFileSelect").value) || 1;
+            }
+
+            try {
+                clearError();
+                clearPathAnimation();
+                stopFrameAnimation();
+                button.disabled = true;
+                setStatus("正在生成迷宫...");
+                const response = await fetch("/api/generate", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+                const result = await response.json();
+                if (!response.ok || !result.ok) {
+                    showError(result.error || "生成失败");
+                    setStatus("");
+                    return;
+                }
+                renderMazeData(result.maze);
+                if (result.resourcePlan) {
+                    applyResourcePlan(result.resourcePlan, false);
+                    if (result.resourcePlan.dpSteps && currentMazeData) {
+                        currentMazeData.dpSteps = result.resourcePlan.dpSteps;
+                    }
+                }
+                if (result.anyStartPlan) {
+                    applyAnyStartPlan(result.anyStartPlan, false);
+                }
+                if (result.frames && result.frames.length > 0) {
+                    animateFrames(result.frames);
+                } else {
+                    setStatus(`已生成 ${result.file || result.maze.__fileName || "新迷宫"}`);
+                }
+            } catch (error) {
+                showError(`生成失败：${error.message}`);
+                setStatus("");
+            } finally {
+                button.disabled = false;
+            }
+        }
+
+        function applyResourcePlan(plan, animate = true) {
+            document.getElementById("moveSteps").textContent = plan.moveSteps ?? "--";
+            document.getElementById("finalCoin").textContent = plan.finalCoin ?? "--";
+            document.getElementById("coinStepRatio").textContent = plan.coinStepRatio ?? "--";
+            document.getElementById("resourceCounts").textContent = `${plan.coinsCollected ?? "--"} / ${plan.trapsTriggered ?? "--"}`;
+            document.getElementById("preBossResource").textContent = plan.preBossResource ?? "--";
+            if (animate) {
+                animateResourcePath(plan.path || []);
+            }
+        }
+
+        function applyAnyStartPlan(plan, animate = true) {
+            document.getElementById("anySteps").textContent = plan.optimalSteps ?? "--";
+            const coins = plan.coinsCollected ?? "--";
+            const traps = plan.trapsTriggered ?? "--";
+            document.getElementById("anyResourceCounts").textContent = `${coins} / ${traps}`;
+            if (plan.startPoint) {
+                document.getElementById("anyStart").textContent = `(${plan.startPoint[0]}, ${plan.startPoint[1]})`;
+            } else {
+                document.getElementById("anyStart").textContent = "--";
+            }
+            if (plan.endPoint) {
+                document.getElementById("anyEnd").textContent = `(${plan.endPoint[0]}, ${plan.endPoint[1]})`;
+            } else {
+                document.getElementById("anyEnd").textContent = "--";
+            }
+            if (animate && plan.walkPath && plan.walkPath.length > 0) {
+                animateResourcePath(plan.walkPath);
+            }
+        }
+
+        async function generateAnyStartPath() {
+            const button = document.getElementById("anyStartBtn");
+            try {
+                clearError();
+                button.disabled = true;
+                setStatus("正在读取任意起点最优资源收集路径...");
+                const query = currentFile ? `?file=${encodeURIComponent(currentFile)}` : "";
+                const response = await fetch(`/api/any-start-plan${query}`);
+                const plan = await response.json();
+                if (!response.ok) {
+                    showError(plan.error || "任意起点路径计算失败");
+                    setStatus("");
+                    return;
+                }
+
+                applyAnyStartPlan(plan, true);
+                setStatus("已展示任意起点最优资源收集路径");
+            } catch (error) {
+                showError(`任意起点路径计算失败：${error.message}`);
+                setStatus("");
+            } finally {
+                button.disabled = false;
+            }
+        }
+
+        async function generateResourcePath() {
+            const button = document.getElementById("resourceBtn");
+            try {
+                clearError();
+                button.disabled = true;
+                setStatus("正在读取最优资源收集路径...");
+                const query = currentFile ? `?file=${encodeURIComponent(currentFile)}` : "";
+                const response = await fetch(`/api/resource-plan${query}`);
+                const plan = await response.json();
+                if (!response.ok) {
+                    showError(plan.error || "资源路径计算失败");
+                    setStatus("");
+                    return;
+                }
+
+                applyResourcePlan(plan, true);
+                if (plan.dpSteps && currentMazeData) {
+                    currentMazeData.dpSteps = plan.dpSteps;
+                }
+                setStatus(plan.source === "maze_game.exe" ? "已使用 maze_game.exe 输出的最优资源路径" : "已使用 visualizer 后端计算的资源路径");
+            } catch (error) {
+                showError(`资源路径计算失败：${error.message}`);
+                setStatus("");
+            } finally {
+                button.disabled = false;
+            }
+        }
+
+        function renderBossPlan(plan) {
+            const content = document.getElementById("bossPlanContent");
+            if (!plan.success) {
+                content.innerHTML = `<div class="error">${plan.error || "未找到可通关技能序列"}</div>`;
+                return;
+            }
+
+            const rows = (plan.steps || []).map((step) => {
+                const damageText = Number.isFinite(Number(step.damage)) ? `，伤害 ${step.damage}` : "";
+                return `<div class="pill">第${step.turn}回合：${step.skillName}${damageText}，第${step.bossIndex}个 BOSS 剩余 ${step.remainingHealth}</div>`;
+            }).join("");
+            const sequence = (plan.sequence || []).map((item) => typeof item === "number" ? `技能${item}` : item).join(" -> ") || "无";
+
+            content.innerHTML = `
+                <div class="info-list">
+                    <div class="info-row"><span>是否通关</span><span>${plan.success ? "是" : "否"}</span></div>
+                    <div class="info-row"><span>最少回合数</span><span>${plan.turns}</span></div>
+                    <div class="info-row"><span>是否满足 minRouds</span><span>${plan.withinLimit ? "是" : "否"}</span></div>
+                    <div class="info-row"><span>数据来源</span><span>${plan.source || "visualizer"}</span></div>
+                </div>
+                <h3 class="section-title" style="margin-top: 18px;">技能序列</h3>
+                <div class="sequence-text">${sequence}</div>
+                <h3 class="section-title" style="margin-top: 18px;">逐回合过程</h3>
+                <div class="sequence-list">${rows || `<div class="pill">无战斗回合</div>`}</div>
+            `;
+        }
+
+        async function showBossPlan() {
+            const button = document.getElementById("bossPlanBtn");
+            try {
+                clearError();
+                button.disabled = true;
+                setStatus("正在计算最优 BOSS 技能序列...");
+                const query = currentFile ? `?file=${encodeURIComponent(currentFile)}` : "";
+                const response = await fetch(`/api/boss-plan${query}`);
+                const plan = await response.json();
+                if (!response.ok) {
+                    showError(plan.error || "BOSS 技能序列计算失败");
+                    setStatus("");
+                    return;
+                }
+                renderBossPlan(plan);
+                document.getElementById("bossDialog").showModal();
+                setStatus("BOSS 技能序列已生成");
+            } catch (error) {
+                showError(`BOSS 技能序列计算失败：${error.message}`);
+                setStatus("");
+            } finally {
+                button.disabled = false;
+            }
+        }
+
+        async function showDpProcess() {
+            const button = document.getElementById("dpBtn");
+            try {
+                clearError();
+                button.disabled = true;
+                setStatus("正在读取 DP 评估过程数据...");
+                // Use cached dpSteps if available
+                let steps = (currentMazeData && currentMazeData.dpSteps) || [];
+                if (steps.length === 0) {
+                    // Try fetching from server
+                    const query = currentFile ? `?file=${encodeURIComponent(currentFile)}` : "";
+                    const response = await fetch(`/api/resource-plan${query}`);
+                    const plan = await response.json();
+                    if (!response.ok) {
+                        showError(plan.error || "DP 数据读取失败");
+                        setStatus("");
+                        return;
+                    }
+                    steps = plan.dpSteps || [];
+                    if (currentMazeData) {
+                        currentMazeData.dpSteps = steps;
+                    }
+                }
+                if (steps.length === 0) {
+                    showError("暂无 DP 步骤数据，请先点击「重新生成迷宫」从 maze_game.exe 获取数据");
+                    setStatus("");
+                    return;
+                }
+                renderDpSteps(steps);
+                document.getElementById("dpDialog").showModal();
+                setStatus(`DP 评估过程已展示：共 ${steps.length} 步`);
+            } catch (error) {
+                showError(`DP 数据读取失败：${error.message}`);
+                setStatus("");
+            } finally {
+                button.disabled = false;
+            }
+        }
+
+        function renderDpSteps(steps) {
+            const content = document.getElementById("dpDialogContent");
+            const valueNames = { 50: "金币 G", "-30": "陷阱 T", 0: "通路" };
+            const rows = steps.map((step, index) => {
+                const valLabel = step.cellValue === 50 ? "金币"
+                    : step.cellValue === -30 ? "陷阱"
+                    : "通路";
+                const sign = step.cellValue > 0 ? "+" : "";
+                const valueColor = step.cellValue > 0 ? "#22c55e"
+                    : step.cellValue < 0 ? "#ef4444"
+                    : "#6b7280";
+                const bestColor = step.bestValue > 0 ? "#166534"
+                    : step.bestValue < 0 ? "#991b1b"
+                    : "#6b7280";
+                return `<div class="pill" style="display:flex;justify-content:space-between;align-items:center;">
+                    <span><strong>#${index + 1}</strong> (${step.row}, ${step.col}) <span style="color:${valueColor};font-weight:700;">${valLabel}</span></span>
+                    <span style="font-size:13px;">
+                        当前格价值 <span style="color:${valueColor};font-weight:700;">${sign}${step.cellValue}</span>
+                        ，最优累计价值 <span style="color:${bestColor};font-weight:700;">${sign}${step.bestValue}</span>
+                    </span>
+                </div>`;
+            }).join("");
+            content.innerHTML = rows
+                ? `<div style="margin-bottom:12px;color:var(--muted);font-size:13px;">共 ${steps.length} 步，括号内为 (行, 列)</div><div class="sequence-list">${rows}</div>`
+                : `<div class="pill">无 DP 步骤数据</div>`;
+        }
+
+        document.getElementById("generateBtn").addEventListener("click", generateMaze);
+        document.getElementById("resourceBtn").addEventListener("click", generateResourcePath);
+        document.getElementById("anyStartBtn").addEventListener("click", generateAnyStartPath);
+        document.getElementById("dpBtn").addEventListener("click", showDpProcess);
+        document.getElementById("bossPlanBtn").addEventListener("click", showBossPlan);
+        document.getElementById("closeDialogBtn").addEventListener("click", () => {
+            document.getElementById("bossDialog").close();
+        });
+        document.getElementById("closeDpDialogBtn").addEventListener("click", () => {
+            document.getElementById("dpDialog").close();
+        });
+
+        document.querySelectorAll('input[name="mazeSource"]').forEach((radio) => {
+            radio.addEventListener("change", toggleMazeSource);
+        });
+        document.querySelectorAll('input[name="bossSource"]').forEach((radio) => {
+            radio.addEventListener("change", toggleBossSource);
+        });
+
+        // Set initial UI state
+        toggleMazeSource();
+        toggleBossSource();
+
+        loadMaze();
+    </script>
+</body>
+</html>
